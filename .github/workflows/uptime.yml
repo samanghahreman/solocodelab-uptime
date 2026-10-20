@@ -1,0 +1,46 @@
+name: Uptime check
+
+# Every 15 minutes from GitHub (outside the server): solocodelab.com, the chat health endpoint and api.solocodelab.com.
+# Sends an ntfy message only on change (down / still down hourly / recovered). GitHub may delay scheduled runs by a few minutes.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore last status
+        uses: actions/cache/restore@v4
+        with:
+          path: state.json
+          key: uptime-state-${{ github.run_id }}
+          restore-keys: uptime-state-
+      - name: Check and notify
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python3 check.py
+      - name: Save status
+        uses: actions/cache/save@v4
+        with:
+          path: state.json
+          key: uptime-state-${{ github.run_id }}
+      # GitHub pauses scheduled workflows in public repos after 60 days without commits; a tiny monthly heartbeat keeps it alive
+      - name: Monthly keep-alive commit
+        if: github.event_name == 'schedule'
+        run: |
+          if [ "$(date -u +%d%H)" = "0100" ] && [ "$(date -u +%M)" -lt 15 ]; then
+            date -u +%FT%TZ > heartbeat.txt
+            git config user.name "uptime-bot"; git config user.email "uptime-bot@users.noreply.github.com"
+            git add heartbeat.txt && git commit -m "keep-alive $(date -u +%F)" && git push
+          fi
