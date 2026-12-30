@@ -62,6 +62,10 @@ def main():
     results = [(name, *probe(url)) for name, url in CHECKS]
     down = [f"{n} ({code})" for n, ok, code in results if not ok]
     print({n: (ok, code) for n, ok, code in results})
+    if os.environ.get("TEST_ALERT"):
+        send("✅ آزمایش نگهبان سایت", "این پیام آزمایشی است؛ نگهبان بیرونی solocodelab.com روشن است.\n" +
+             ("الان همه‌چیز سالم است." if not down else "الان قطع: " + "، ".join(down)), "default", "test_tube")
+        print("test alert sent")
     was_down = bool(st.get("down"))
     if down and not was_down:
         send("🔴 solocodelab.com قطع است", "از بیرون سرور (GitHub) جواب نمی‌دهد:\n" + "\n".join("• " + d for d in down) +
